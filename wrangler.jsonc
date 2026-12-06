@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "apollo-vehicle-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-08-03",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "apollo-vehicles",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+    },
+  ],
+  "vars": {
+    "CACHE_TTL_SECONDS": "60",
+  },
+}

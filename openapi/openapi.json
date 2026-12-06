@@ -1,0 +1,324 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Apollo Vehicle API",
+    "version": "1.0.0",
+    "description": "CRUD API for vehicles stored in Cloudflare D1 (Apollo engineering exercise)."
+  },
+  "components": {
+    "schemas": {
+      "VehicleInput": {
+        "type": "object",
+        "properties": {
+          "vin": {
+            "type": "string",
+            "minLength": 1,
+            "example": "1HGBH41JXMN109186"
+          },
+          "manufacturerName": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Honda"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Reliable commuter sedan"
+          },
+          "horsePower": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "example": 158
+          },
+          "modelName": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Civic"
+          },
+          "modelYear": {
+            "type": "integer",
+            "minimum": 1886,
+            "example": 2021
+          },
+          "purchasePrice": {
+            "type": "number",
+            "minimum": 0,
+            "example": 24999.99
+          },
+          "fuelType": {
+            "type": "string",
+            "minLength": 1,
+            "example": "gasoline"
+          }
+        },
+        "required": [
+          "vin",
+          "manufacturerName",
+          "description",
+          "horsePower",
+          "modelName",
+          "modelYear",
+          "purchasePrice",
+          "fuelType"
+        ]
+      },
+      "Vehicle": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/VehicleInput"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "example": 1
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        ]
+      },
+      "ErrorBadRequest": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Invalid JSON body"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "ValidationErrors": {
+        "type": "object",
+        "properties": {
+          "errors": {
+            "example": {
+              "fieldErrors": {}
+            }
+          }
+        }
+      },
+      "ErrorNotFound": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Vehicle not found"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/vehicle": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "List all vehicles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Vehicle"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vehicle"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBadRequest"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vehicle/{vin}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Vehicle identification number (matched case-insensitively)",
+              "example": "1HGBH41JXMN109186"
+            },
+            "required": true,
+            "name": "vin",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vehicle"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorNotFound"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Vehicle identification number (matched case-insensitively)",
+              "example": "1HGBH41JXMN109186"
+            },
+            "required": true,
+            "name": "vin",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vehicle"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBadRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorNotFound"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Vehicle identification number (matched case-insensitively)",
+              "example": "1HGBH41JXMN109186"
+            },
+            "required": true,
+            "name": "vin",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorNotFound"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}
