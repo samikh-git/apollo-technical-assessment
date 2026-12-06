@@ -18,6 +18,7 @@ describe("vehicle routes", () => {
     const created = (await createRes.json()) as VehiclePayload;
     expect(created.id).toBeTypeOf("number");
     expect(created.vin).toBe(SAMPLE_VIN);
+    expect(createRes.headers.get("Location")).toBe(`/vehicle/${SAMPLE_VIN}`);
 
     const getRes = await jsonRequest(app, `/vehicle/${SAMPLE_VIN_LOWER}`, {}, env);
     expect(getRes.status).toBe(200);

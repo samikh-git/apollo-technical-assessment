@@ -6,6 +6,7 @@
     "strict": true,
     "skipLibCheck": true,
     "lib": ["ESNext"],
+    "types": [],
     "noEmit": true
   },
   "include": ["src", "scripts", "worker-configuration.d.ts"]

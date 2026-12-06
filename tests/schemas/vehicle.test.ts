@@ -68,6 +68,40 @@ describe("VehicleInputSchema", () => {
     expect(nan.success).toBe(false);
   });
 
+  it("accepts prices with up to 2 decimal places", () => {
+    for (const purchasePrice of [0, 1, 24999.9, 24999.99, 999_999_999.99]) {
+      const result = VehicleInputSchema.safeParse({ ...sampleVehicleInput(), purchasePrice });
+      expect(result.success, String(purchasePrice)).toBe(true);
+    }
+  });
+
+  it("rejects prices with more than 2 decimal places or above the cap", () => {
+    for (const purchasePrice of [0.001, 24999.999, 0.1234567890123456789, 1_000_000_000]) {
+      const result = VehicleInputSchema.safeParse({ ...sampleVehicleInput(), purchasePrice });
+      expect(result.success, String(purchasePrice)).toBe(false);
+    }
+  });
+
+  it("accepts a 17-character VIN in any case", () => {
+    const result = VehicleInputSchema.safeParse(sampleVehicleInput({ vin: "1hgbh41jxmn109186" }));
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects malformed VINs", () => {
+    const invalid = [
+      "ABC", // too short
+      "1HGBH41JXMN1091867", // 18 characters
+      "1HGBH41JXMN10918I", // contains I
+      "1HGBH41JXMN10918O", // contains O
+      "1HGBH41JXMN10918Q", // contains Q
+      "1HGBH41JXMN10918-", // punctuation
+    ];
+    for (const vin of invalid) {
+      const result = VehicleInputSchema.safeParse(sampleVehicleInput({ vin }));
+      expect(result.success, vin).toBe(false);
+    }
+  });
+
   it("rejects empty strings for text fields", () => {
     const result = VehicleInputSchema.safeParse({
       ...sampleVehicleInput(),

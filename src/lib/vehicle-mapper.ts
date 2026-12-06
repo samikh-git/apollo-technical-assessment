@@ -8,7 +8,7 @@ export type VehicleRow = {
   horse_power: number;
   model_name: string;
   model_year: number;
-  purchase_price: string;
+  purchase_price_cents: number;
   fuel_type: string;
 };
 
@@ -35,7 +35,7 @@ export function rowToVehicle(row: VehicleRow): Vehicle {
     horsePower: row.horse_power,
     modelName: row.model_name,
     modelYear: row.model_year,
-    purchasePrice: Number(row.purchase_price),
+    purchasePrice: row.purchase_price_cents / 100,
     fuelType: row.fuel_type,
   };
 }
@@ -48,7 +48,7 @@ export function inputToRowFields(input: VehicleInput) {
     horse_power: input.horsePower,
     model_name: input.modelName,
     model_year: input.modelYear,
-    purchase_price: String(input.purchasePrice),
+    purchase_price_cents: Math.round(input.purchasePrice * 100),
     fuel_type: input.fuelType,
   };
 }

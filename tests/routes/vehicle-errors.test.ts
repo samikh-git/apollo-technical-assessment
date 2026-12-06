@@ -15,6 +15,91 @@ describe("vehicle route errors", () => {
     expect(body.error.length).toBeGreaterThan(0);
   });
 
+  it("returns 400 when the JSON body is not an object", async () => {
+    for (const body of ["[]", "null", '"a string"', "42", "true"]) {
+      const postRes = await postVehicle(app, env, body);
+      expect(postRes.status, body).toBe(400);
+      expect(await postRes.json()).toEqual({
+        error: "Request body must be a JSON object representing a vehicle",
+      });
+
+      const putRes = await putVehicle(app, env, SAMPLE_VIN, body);
+      expect(putRes.status, body).toBe(400);
+    }
+  });
+
+  it("returns 400 for an empty body", async () => {
+    const res = await postVehicle(app, env, "");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Invalid JSON body" });
+  });
+
+  it("returns 422 with a field error for a malformed VIN", async () => {
+    const res = await postVehicle(app, env, sampleVehicleInput({ vin: "ABC" }));
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { errors: { fieldErrors: Record<string, string[]> } };
+    expect(body.errors.fieldErrors.vin).toBeDefined();
+  });
+
+  it("returns a JSON 404 for unknown routes", async () => {
+    const res = await jsonRequest(app, "/nope", {}, env);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("Content-Type")).toMatch(/application\/json/);
+    expect(await res.json()).toEqual({ error: "Not found" });
+  });
+
+  it("returns 404 (not 422) when looking up an impossible VIN", async () => {
+    const res = await jsonRequest(app, "/vehicle/ABC", {}, env);
+    expect(res.status).toBe(404);
+  });
+
+  it("reports unrelated internal errors as 500, even if they mention JSON", async () => {
+    const errorApp = createApp();
+    errorApp.get("/boom", () => {
+      throw new Error("failed to serialize JSON config");
+    });
+    const res = await jsonRequest(errorApp, "/boom", {}, env);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "Internal server error" });
+  });
+
+  it("returns 400 when POST or PUT Content-Type is not JSON", async () => {
+    const body = JSON.stringify(sampleVehicleInput());
+
+    for (const contentType of ["text/plain", "application/x-www-form-urlencoded"]) {
+      const postRes = await jsonRequest(
+        app,
+        "/vehicle",
+        { method: "POST", body, headers: { "Content-Type": contentType } },
+        env,
+      );
+      expect(postRes.status).toBe(400);
+      expect(await postRes.json()).toEqual({ error: "Content-Type must be application/json" });
+
+      const putRes = await jsonRequest(
+        app,
+        `/vehicle/${SAMPLE_VIN}`,
+        { method: "PUT", body, headers: { "Content-Type": contentType } },
+        env,
+      );
+      expect(putRes.status).toBe(400);
+    }
+  });
+
+  it("accepts JSON Content-Type with a charset parameter", async () => {
+    const res = await jsonRequest(
+      app,
+      "/vehicle",
+      {
+        method: "POST",
+        body: JSON.stringify(sampleVehicleInput()),
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      },
+      env,
+    );
+    expect(res.status).toBe(201);
+  });
+
   it("returns 422 for validation failures on POST", async () => {
     const res = await postVehicle(app, env, {
       ...sampleVehicleInput(),

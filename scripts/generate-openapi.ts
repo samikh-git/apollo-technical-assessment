@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,11 +15,6 @@ await mkdir(outDir, { recursive: true });
 await writeFile(
   path.join(outDir, "openapi.json"),
   `${JSON.stringify(document, null, 2)}\n`,
-  "utf8",
-);
-await writeFile(
-  path.join(outDir, "openapi.yaml"),
-  "# Generated from src/ via npm run openapi\n",
   "utf8",
 );
 

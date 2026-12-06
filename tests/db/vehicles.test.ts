@@ -4,6 +4,16 @@ import { deleteByVin, getByVin, insert, list, updateByVin } from "../../src/db/v
 import { SAMPLE_VIN, SAMPLE_VIN_LOWER, sampleVehicleInput } from "../helpers/vehicles";
 
 describe("vehicles repository", () => {
+  it("stores purchase price as exact integer cents", async () => {
+    const created = await insert(env.DB, sampleVehicleInput({ purchasePrice: 24999.99 }));
+    expect(created.purchasePrice).toBe(24999.99);
+
+    const row = await env.DB.prepare("SELECT purchase_price_cents FROM vehicles WHERE id = ?")
+      .bind(created.id)
+      .first<{ purchase_price_cents: number }>();
+    expect(row?.purchase_price_cents).toBe(2499999);
+  });
+
   it("inserts and lists vehicles", async () => {
     const created = await insert(env.DB, sampleVehicleInput());
     expect(created.id).toBeTypeOf("number");

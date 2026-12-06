@@ -12,7 +12,7 @@
         "properties": {
           "vin": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^[A-HJ-NPR-Z0-9]{17}$",
             "example": "1HGBH41JXMN109186"
           },
           "manufacturerName": {
@@ -43,6 +43,7 @@
           "purchasePrice": {
             "type": "number",
             "minimum": 0,
+            "maximum": 999999999.99,
             "example": 24999.99
           },
           "fuelType": {
@@ -98,11 +99,41 @@
         "type": "object",
         "properties": {
           "errors": {
+            "type": "object",
+            "properties": {
+              "formErrors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "fieldErrors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "required": [
+              "formErrors",
+              "fieldErrors"
+            ],
             "example": {
-              "fieldErrors": {}
+              "formErrors": [],
+              "fieldErrors": {
+                "horsePower": [
+                  "Number must be greater than 0"
+                ]
+              }
             }
           }
-        }
+        },
+        "required": [
+          "errors"
+        ]
       },
       "ErrorNotFound": {
         "type": "object",
@@ -152,6 +183,14 @@
         "responses": {
           "201": {
             "description": "Created",
+            "headers": {
+              "Location": {
+                "description": "URL of the created vehicle, e.g. /vehicle/1HGBH41JXMN109186",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

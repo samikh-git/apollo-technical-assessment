@@ -1,10 +1,5 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
-import {
-  invalidateVehicleCaches,
-  readCachedGetResponse,
-  storeCachedGetResponse,
-  vehicleItemPath,
-} from "../cache/vehicle-cache";
+import { invalidateVehicleCaches, vehicleGetCache } from "../cache/vehicle-cache";
 import * as vehiclesDb from "../db/vehicles";
 import { normalizeVin } from "../lib/vin";
 import {
@@ -23,17 +18,45 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+const JSON_CONTENT_TYPE = /^application\/(?:[\w.+-]+\+)?json\s*(?:;|$)/i;
+
 export function registerVehicleRoutes(app: OpenAPIHono<{ Bindings: Cloudflare.Env }>) {
-  const listRoute = createRoute(listVehiclesRoute);
-  app.openapi(listRoute, async (c) => {
-    const cached = await readCachedGetResponse(c, "/vehicle");
-    if (cached) {
-      return cached as never;
+  // 400 vs 422 boundary: anything that is not a JSON object is "not a representation of a
+  // Vehicle" and gets 400 here; a JSON object with bad fields falls through to Zod and gets 422.
+  // The Content-Type check matters because the zod-openapi validator silently skips non-JSON
+  // bodies, which would otherwise surface as a 422 listing every field as "Required".
+  app.use("/vehicle/*", async (c, next) => {
+    if (c.req.method !== "POST" && c.req.method !== "PUT") {
+      return next();
     }
 
-    const data = await vehiclesDb.list(c.env.DB);
-    const response = c.json(data, 200);
-    return storeCachedGetResponse(c, "/vehicle", response) as never;
+    const contentType = c.req.header("Content-Type") ?? "";
+    if (!JSON_CONTENT_TYPE.test(contentType)) {
+      return c.json({ error: "Content-Type must be application/json" }, 400);
+    }
+
+    let body: unknown;
+    try {
+      // Hono caches the parsed body, so the route validator reuses this parse.
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Invalid JSON body" }, 400);
+    }
+
+    if (body === null || typeof body !== "object" || Array.isArray(body)) {
+      return c.json({ error: "Request body must be a JSON object representing a vehicle" }, 400);
+    }
+
+    return next();
+  });
+
+  app.use("/vehicle", vehicleGetCache);
+  app.use("/vehicle/:vin", vehicleGetCache);
+
+  const listRoute = createRoute(listVehiclesRoute);
+  app.openapi(listRoute, async (c) => {
+    const vehicles = await vehiclesDb.list(c.env.DB);
+    return c.json(vehicles, 200);
   });
 
   const postRoute = createRoute(createVehicleRoute);
@@ -43,18 +66,18 @@ export function registerVehicleRoutes(app: OpenAPIHono<{ Bindings: Cloudflare.En
     try {
       const created = await vehiclesDb.insert(c.env.DB, body);
       await invalidateVehicleCaches(c);
-      return c.json(created, 201);
+      return c.json(created, 201, { Location: `/vehicle/${encodeURIComponent(created.vin)}` });
     } catch (error) {
       if (isUniqueViolation(error)) {
         return c.json(
           {
             errors: {
-              formErrors: [] as string[],
+              formErrors: [],
               fieldErrors: { vin: ["A vehicle with this VIN already exists"] },
             },
           },
           422,
-        ) as never;
+        );
       }
       throw error;
     }
@@ -63,19 +86,12 @@ export function registerVehicleRoutes(app: OpenAPIHono<{ Bindings: Cloudflare.En
   const getRoute = createRoute(getVehicleRoute);
   app.openapi(getRoute, async (c) => {
     const { vin } = c.req.valid("param");
-    const path = vehicleItemPath(vin);
-    const cached = await readCachedGetResponse(c, path);
-    if (cached) {
-      return cached as never;
-    }
-
     const vehicle = await vehiclesDb.getByVin(c.env.DB, vin);
     if (!vehicle) {
       return c.json({ error: "Vehicle not found" }, 404);
     }
 
-    const response = c.json(vehicle, 200);
-    return storeCachedGetResponse(c, path, response) as never;
+    return c.json(vehicle, 200);
   });
 
   const putRoute = createRoute(updateVehicleRoute);
@@ -87,12 +103,12 @@ export function registerVehicleRoutes(app: OpenAPIHono<{ Bindings: Cloudflare.En
       return c.json(
         {
           errors: {
-            formErrors: [] as string[],
+            formErrors: [],
             fieldErrors: { vin: ["Body VIN must match path VIN"] },
           },
         },
         422,
-      ) as never;
+      );
     }
 
     const updated = await vehiclesDb.updateByVin(c.env.DB, vin, body);

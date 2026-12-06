@@ -3,6 +3,7 @@ import {
   rowToVehicle,
   type Vehicle,
   type VehicleInput,
+  type VehicleRow,
 } from "../lib/vehicle-mapper";
 import { normalizeVin } from "../lib/vin";
 
@@ -28,7 +29,7 @@ export async function insert(db: D1Database, input: VehicleInput): Promise<Vehic
     .prepare(
       `INSERT INTO vehicles (
         vin, manufacturer_name, description, horse_power,
-        model_name, model_year, purchase_price, fuel_type
+        model_name, model_year, purchase_price_cents, fuel_type
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
@@ -38,7 +39,7 @@ export async function insert(db: D1Database, input: VehicleInput): Promise<Vehic
       fields.horse_power,
       fields.model_name,
       fields.model_year,
-      fields.purchase_price,
+      fields.purchase_price_cents,
       fields.fuel_type,
     )
     .run();
@@ -76,7 +77,7 @@ export async function updateByVin(
         horse_power = ?,
         model_name = ?,
         model_year = ?,
-        purchase_price = ?,
+        purchase_price_cents = ?,
         fuel_type = ?
       WHERE id = ?`,
     )
@@ -87,7 +88,7 @@ export async function updateByVin(
       fields.horse_power,
       fields.model_name,
       fields.model_year,
-      fields.purchase_price,
+      fields.purchase_price_cents,
       fields.fuel_type,
       existing.id,
     )
@@ -105,15 +106,3 @@ export async function deleteByVin(db: D1Database, vin: string): Promise<boolean>
   await db.prepare("DELETE FROM vehicles WHERE id = ?").bind(existing.id).run();
   return true;
 }
-
-type VehicleRow = {
-  id: number;
-  vin: string;
-  manufacturer_name: string;
-  description: string;
-  horse_power: number;
-  model_name: string;
-  model_year: number;
-  purchase_price: string;
-  fuel_type: string;
-};

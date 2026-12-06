@@ -1,5 +1,6 @@
 import { swaggerUI } from "@hono/swagger-ui";
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { HTTPException } from "hono/http-exception";
 import { registerVehicleRoutes } from "./routes/vehicle";
 import { openApiDocumentConfig } from "./openapi/config";
 
@@ -13,18 +14,20 @@ export function createApp() {
   });
 
   app.onError((err, c) => {
-    if (err instanceof SyntaxError) {
-      return c.json({ error: "Invalid JSON body" }, 400);
+    // Hono's built-in validator throws HTTPException(400) for malformed JSON bodies.
+    if (err instanceof HTTPException) {
+      return c.json({ error: err.message || "Request error" }, err.status);
     }
 
-    const message = err instanceof Error ? err.message : "Unknown error";
-    if (message.toLowerCase().includes("json")) {
+    if (err instanceof SyntaxError) {
       return c.json({ error: "Invalid JSON body" }, 400);
     }
 
     console.error(err);
     return c.json({ error: "Internal server error" }, 500);
   });
+
+  app.notFound((c) => c.json({ error: "Not found" }, 404));
 
   registerVehicleRoutes(app);
 
@@ -38,7 +41,6 @@ export function createApp() {
     "/docs",
     swaggerUI({
       url: "/openapi.json",
-      "Cache-Control": "no-store",
     }),
   );
 

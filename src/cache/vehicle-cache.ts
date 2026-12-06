@@ -1,63 +1,56 @@
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { normalizeVin } from "../lib/vin";
 
-function listCacheKey(origin: string): Request {
-  return new Request(`${origin}/vehicle`, { method: "GET" });
+type AppContext = Context<{ Bindings: Cloudflare.Env }>;
+
+const LIST_PATH = "/vehicle";
+
+function itemPath(vin: string): string {
+  return `/vehicle/${encodeURIComponent(normalizeVin(vin))}`;
 }
 
-function itemCacheKey(origin: string, vin: string): Request {
-  return new Request(`${origin}/vehicle/${encodeURIComponent(normalizeVin(vin))}`, {
-    method: "GET",
-  });
+function cacheKey(c: AppContext, pathname: string): Request {
+  return new Request(`${new URL(c.req.url).origin}${pathname}`, { method: "GET" });
 }
 
-function cacheTtlSeconds(c: Context<{ Bindings: Cloudflare.Env }>): number {
+function cacheTtlSeconds(c: AppContext): number {
   const parsed = Number.parseInt(c.env.CACHE_TTL_SECONDS, 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 60;
 }
 
-export async function readCachedGetResponse(
-  c: Context<{ Bindings: Cloudflare.Env }>,
-  pathname: string,
-): Promise<Response | null> {
-  const origin = new URL(c.req.url).origin;
-  const key = new Request(`${origin}${pathname}`, { method: "GET" });
+/**
+ * Read-through cache for GET /vehicle and GET /vehicle/:vin, backed by the Workers Cache API.
+ * Hits are served before the route handler runs; only 200 responses are stored, so 404s
+ * are never cached. Responses carry `X-Cache: HIT` or `MISS`.
+ */
+export const vehicleGetCache: MiddlewareHandler<{ Bindings: Cloudflare.Env }> = async (c, next) => {
+  if (c.req.method !== "GET") {
+    return next();
+  }
+
+  const vin = c.req.param("vin");
+  const key = cacheKey(c, vin === undefined ? LIST_PATH : itemPath(vin));
+
   const hit = await caches.default.match(key);
-  if (!hit) {
-    return null;
+  if (hit) {
+    const response = new Response(hit.body, hit);
+    response.headers.set("X-Cache", "HIT");
+    return response;
   }
 
-  const response = new Response(hit.body, hit);
-  response.headers.set("X-Cache", "HIT");
-  return response;
-}
+  await next();
 
-export function storeCachedGetResponse(
-  c: Context<{ Bindings: Cloudflare.Env }>,
-  pathname: string,
-  response: Response,
-): Response {
-  const origin = new URL(c.req.url).origin;
-  const key = new Request(`${origin}${pathname}`, { method: "GET" });
-  const ttl = cacheTtlSeconds(c);
+  if (c.res.status === 200) {
+    c.res.headers.set("Cache-Control", `public, max-age=${cacheTtlSeconds(c)}`);
+    c.res.headers.set("X-Cache", "MISS");
+    c.executionCtx.waitUntil(caches.default.put(key, c.res.clone()));
+  }
+};
 
-  response.headers.set("Cache-Control", `public, max-age=${ttl}`);
-  response.headers.set("X-Cache", "MISS");
-  c.executionCtx.waitUntil(caches.default.put(key, response.clone()));
-  return response;
-}
-
-export async function invalidateVehicleCaches(
-  c: Context<{ Bindings: Cloudflare.Env }>,
-  vin?: string,
-): Promise<void> {
-  const origin = new URL(c.req.url).origin;
-  await caches.default.delete(listCacheKey(origin));
+/** Drop the cached list and, when given, the cached item for `vin`. Call after every write. */
+export async function invalidateVehicleCaches(c: AppContext, vin?: string): Promise<void> {
+  await caches.default.delete(cacheKey(c, LIST_PATH));
   if (vin !== undefined) {
-    await caches.default.delete(itemCacheKey(origin, vin));
+    await caches.default.delete(cacheKey(c, itemPath(vin)));
   }
-}
-
-export function vehicleItemPath(vin: string): string {
-  return `/vehicle/${encodeURIComponent(normalizeVin(vin))}`;
 }
