@@ -88,6 +88,18 @@ describe("vehicle GET caching", { sequential: true }, () => {
     expect(second.headers.get("X-Cache")).not.toBe("HIT");
   });
 
+  it("tells clients not to cache, on both MISS and HIT", async () => {
+    await postVehicle(app, env, sampleVehicleInput());
+
+    const miss = await jsonRequest(app, "/vehicle", {}, env);
+    const hit = await jsonRequest(app, "/vehicle", {}, env);
+
+    expect(miss.headers.get("X-Cache")).toBe("MISS");
+    expect(hit.headers.get("X-Cache")).toBe("HIT");
+    expect(miss.headers.get("Cache-Control")).toBe("no-store");
+    expect(hit.headers.get("Cache-Control")).toBe("no-store");
+  });
+
   it("uses cache keys aligned with the request origin", async () => {
     await postVehicle(app, env, sampleVehicleInput());
     await jsonRequest(app, "/vehicle", {}, env);

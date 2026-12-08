@@ -14,7 +14,6 @@ A small CRUD web service for vehicle records, built for the Apollo engineering e
 
 ## Getting started
 
-
 ```bash
 pnpm install
 pnpm run db:migrate:local   # create the vehicles table in the local D1 database
@@ -78,6 +77,8 @@ pnpm run deploy
 For CI, set `CLOUDFLARE_API_TOKEN` to a token with the Workers Scripts and D1 edit permissions instead of logging in. If your login can access several Cloudflare accounts, set `CLOUDFLARE_ACCOUNT_ID` as well.
 
 Note: the Workers Cache API has no effect on `*.workers.dev` URLs, so responses there always show `X-Cache: MISS`. Caching only takes effect once the Worker is served from a custom domain.
+
+The cache only saves database reads inside the Worker. Clients always receive `Cache-Control: no-store`, so browsers and proxies never keep a copy, and the `CACHE_TTL_SECONDS` TTL applies only to the Worker's cached copy.
 
 ## API
 

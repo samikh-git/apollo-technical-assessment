@@ -30,7 +30,7 @@ pnpm run openapi       # regenerate openapi/openapi.json
 
 ## Caching
 
-GET `/vehicle` and GET `/vehicle/:vin` use `caches.default`. Successful responses include `X-Cache: MISS` or `HIT`. POST/PUT/DELETE invalidate list and affected item keys. `404` responses are not cached.
+GET `/vehicle` and GET `/vehicle/:vin` use `caches.default`. Successful responses include `X-Cache: MISS` or `HIT`. POST/PUT/DELETE invalidate list and affected item keys. `404` responses are not cached. The TTL (`CACHE_TTL_SECONDS`) applies only to the Worker's stored copy; clients always get `Cache-Control: no-store`.
 
 ## OpenAPI
 

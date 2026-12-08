@@ -1,21 +1,16 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "apollo-vehicle-api",
-	"main": "src/index.ts",
-	"compatibility_date": "2025-08-03",
-	"d1_databases": [
-		{
-			"binding": "DB",
-			"database_name": "apollo-vehicles",
-			"database_id": "35d2df3f-1022-4238-baae-ca261a5756a4",
-		},
-		{
-			"binding": "apollo_vehicles",
-			"database_name": "apollo-vehicles",
-			"database_id": "35d2df3f-1022-4238-baae-ca261a5756a4"
-		},
-	],
-	"vars": {
-		"CACHE_TTL_SECONDS": "60",
-	},
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "apollo-vehicle-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-08-03",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "apollo-vehicles",
+      "database_id": "35d2df3f-1022-4238-baae-ca261a5756a4",
+    },
+  ],
+  "vars": {
+    "CACHE_TTL_SECONDS": "60",
+  },
 }
