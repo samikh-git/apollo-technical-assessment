@@ -14,6 +14,7 @@ A small CRUD web service for vehicle records, built for the Apollo engineering e
 
 ## Getting started
 
+
 ```bash
 pnpm install
 pnpm run db:migrate:local   # create the vehicles table in the local D1 database
@@ -40,6 +41,8 @@ curl -i http://localhost:8787/vehicle
 curl -i http://localhost:8787/vehicle/1hgbh41jxmn109186   # VIN lookup is case-insensitive
 curl -i -X DELETE http://localhost:8787/vehicle/1HGBH41JXMN109186
 ```
+
+This service is also hosted on Cloudflare at https://apollo-vehicle-api.sami-houssaini.workers.dev.
 
 ## Commands
 
@@ -148,16 +151,6 @@ Every error response has a JSON body.
 ```json
 { "error": "Vehicle not found" }
 ```
-
-## Design decisions
-
-- **VIN uniqueness is case-insensitive in two places.** The API trims and uppercases every VIN before it reaches the database, and the column is also declared `COLLATE NOCASE UNIQUE`, so the constraint holds even for rows written outside the API.
-- **`id` vs `vin`.** The table has a surrogate integer `id` (the "unique identifier" the brief asks the system to assign), while the URL uses the VIN, since that is the natural key callers know.
-- **`PUT` cannot change a VIN.** The body VIN must match the path VIN (case-insensitively), otherwise the response is `422`. Changing a VIN means deleting and recreating the record.
-- **Where the 400/422 line is.** The brief asks for `400` when the body "cannot be parsed as a JSON representation of a Vehicle" and `422` when it can but is invalid. A vehicle is represented as a JSON object, so `400` covers anything that is not a JSON object (unparseable JSON, `[]`, `null`, scalars, or a non-JSON `Content-Type`). Once the body is an object, every problem with its contents is a `422` with per-field errors. This check is a middleware in `src/routes/vehicle.ts` that runs before Zod validation.
-- **`purchasePrice` is money, so it is stored as integer cents** (`purchase_price_cents INTEGER`). The API still accepts and returns a JSON number in dollars (`24999.99`), but rejects more than 2 decimal places with a `422` instead of silently rounding. The cap of 999,999,999.99 keeps the cents value far inside JavaScript's safe-integer range. Supporting currencies with other minor units would need a currency column and a per-currency scale.
-- **VIN format follows the post-1981 standard (ISO 3779):** 17 characters, with I, O and Q excluded because they look like 1 and 0. The check digit (position 9) is not verified, because it is only mandatory for North American vehicles and would reject valid VINs from elsewhere. Pre-1981 vehicles, which have shorter VINs, are not supported; relax `VIN_PATTERN` in `src/schemas/vehicle.ts` if that changes.
-- **Caching.** `GET /vehicle` and `GET /vehicle/{vin}` are cached with the Workers Cache API for `CACHE_TTL_SECONDS` (default 60; set in `wrangler.jsonc`). Responses carry `X-Cache: MISS` or `HIT`. Every successful write deletes the list key and the affected item key. `404`s are never cached. The cache is a middleware (`vehicleGetCache`), so route handlers stay unaware of it. Trade-off: in a multi-region deployment, Cache API deletes only apply to the data center that handled the write, so other regions can serve stale data for up to the TTL. Set the TTL low, or remove the cache, if that matters.
 
 ## Project layout
 
